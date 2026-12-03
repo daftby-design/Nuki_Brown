@@ -11,11 +11,14 @@ from homeassistant.helpers import selector
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 import voluptuous as vol
 
+from .alerts import ALERT_KINDS, DEFAULT_ALERT_ON
 from .api import NukiWebApi, NukiWebAuthError, NukiWebError
 from .const import (
-    CONF_AIRBNB_URL, CONF_AUTO_DELETE, CONF_AUTO_DELETE_DAYS, CONF_BOOKING_URL, CONF_CHECK_IN, CONF_CHECK_OUT,
-    CONF_HOURS_AHEAD, CONF_LOCK_ID, CONF_MAX_NIGHTS, CONF_NOTIFY, DEFAULT_AUTO_DELETE, DEFAULT_AUTO_DELETE_DAYS,
-    DEFAULT_CHECK_IN, DEFAULT_CHECK_OUT, DEFAULT_HOURS_AHEAD, DEFAULT_MAX_NIGHTS, DOMAIN,
+    CONF_AIRBNB_URL, CONF_ALERT_COMBINE, CONF_ALERT_NOTIFY, CONF_ALERT_ON, CONF_ALERTS, CONF_AUTO_DELETE,
+    CONF_AUTO_DELETE_DAYS, CONF_BOOKING_URL, CONF_CHECK_IN, CONF_CHECK_OUT, CONF_HOURS_AHEAD, CONF_LOCK_ID,
+    CONF_MAX_NIGHTS, CONF_NOTIFY, CONF_QUIET, CONF_QUIET_ALWAYS, CONF_QUIET_END, CONF_QUIET_START,
+    CONF_QUIET_SUMMARY, DEFAULT_AUTO_DELETE, DEFAULT_AUTO_DELETE_DAYS, DEFAULT_CHECK_IN, DEFAULT_CHECK_OUT,
+    DEFAULT_HOURS_AHEAD, DEFAULT_MAX_NIGHTS, DEFAULT_QUIET_END, DEFAULT_QUIET_START, DOMAIN,
 )
 
 TOKEN_SCHEMA = vol.Schema({vol.Required(CONF_API_TOKEN): selector.TextSelector(
@@ -137,21 +140,61 @@ class NukiBrownConfigFlow(ConfigFlow, domain=DOMAIN):
         return NukiBrownOptionsFlow()
 
 
+def _kinds_selector() -> selector.SelectSelector:
+    return selector.SelectSelector(selector.SelectSelectorConfig(
+        options=list(ALERT_KINDS), multiple=True, translation_key="alert_kind",
+        mode=selector.SelectSelectorMode.LIST))
+
+
 class NukiBrownOptionsFlow(OptionsFlow):
-    """Calendars, times and clean-up settings."""
+    """Two pages: guest door codes (calendars, times, clean-up) and door alerts."""
 
     async def async_step_init(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        return self.async_show_menu(step_id="init", menu_options=["bookings", "alerts"])
+
+    def _save(self, changes: dict[str, Any]) -> ConfigFlowResult:
+        return self.async_create_entry(data={**self.config_entry.options, **changes})
+
+    def _notify_ok(self, value: str | None) -> bool:
+        value = (value or "").strip()
+        return not value or self.hass.services.has_service("notify", value.removeprefix("notify."))
+
+    async def async_step_alerts(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        errors: dict[str, str] = {}
+        values = dict(self.config_entry.options)
+        if user_input is not None:
+            if not self._notify_ok(user_input.get(CONF_ALERT_NOTIFY)):
+                errors[CONF_ALERT_NOTIFY] = "unknown_notify"
+            if not errors:
+                user_input[CONF_ALERT_NOTIFY] = (user_input.get(CONF_ALERT_NOTIFY) or "").strip()
+                return self._save(user_input)
+            values.update(user_input)
+        schema = vol.Schema({
+            vol.Required(CONF_ALERTS, default=values.get(CONF_ALERTS, False)): selector.BooleanSelector(),
+            vol.Optional(CONF_ALERT_NOTIFY, description={"suggested_value": values.get(CONF_ALERT_NOTIFY, "")}):
+                selector.TextSelector(),
+            vol.Required(CONF_ALERT_ON, default=values.get(CONF_ALERT_ON, DEFAULT_ALERT_ON)): _kinds_selector(),
+            vol.Required(CONF_ALERT_COMBINE, default=values.get(CONF_ALERT_COMBINE, True)): selector.BooleanSelector(),
+            vol.Required(CONF_QUIET, default=values.get(CONF_QUIET, False)): selector.BooleanSelector(),
+            vol.Required(CONF_QUIET_START, default=values.get(CONF_QUIET_START, DEFAULT_QUIET_START)):
+                selector.TimeSelector(),
+            vol.Required(CONF_QUIET_END, default=values.get(CONF_QUIET_END, DEFAULT_QUIET_END)): selector.TimeSelector(),
+            vol.Required(CONF_QUIET_ALWAYS, default=values.get(CONF_QUIET_ALWAYS, ["wrong_code"])): _kinds_selector(),
+            vol.Required(CONF_QUIET_SUMMARY, default=values.get(CONF_QUIET_SUMMARY, True)): selector.BooleanSelector(),
+        })
+        return self.async_show_form(step_id="alerts", data_schema=schema, errors=errors)
+
+    async def async_step_bookings(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         errors: dict[str, str] = {}
         values = dict(self.config_entry.options)
         if user_input is not None:
             errors = _url_errors(user_input)
-            notify = (user_input.get(CONF_NOTIFY) or "").strip()
-            if notify and not self.hass.services.has_service("notify", notify.removeprefix("notify.")):
+            if not self._notify_ok(user_input.get(CONF_NOTIFY)):
                 errors[CONF_NOTIFY] = "unknown_notify"
             if not errors:
                 for key in (CONF_BOOKING_URL, CONF_AIRBNB_URL, CONF_NOTIFY):
                     user_input[key] = (user_input.get(key) or "").strip()
-                return self.async_create_entry(data=user_input)
+                return self._save(user_input)
             values.update(user_input)
         schema = vol.Schema({
             **_calendar_fields(values),
@@ -169,4 +212,4 @@ class NukiBrownOptionsFlow(OptionsFlow):
             vol.Optional(CONF_NOTIFY, description={"suggested_value": values.get(CONF_NOTIFY, "")}):
                 selector.TextSelector(),
         })
-        return self.async_show_form(step_id="init", data_schema=schema, errors=errors)
+        return self.async_show_form(step_id="bookings", data_schema=schema, errors=errors)

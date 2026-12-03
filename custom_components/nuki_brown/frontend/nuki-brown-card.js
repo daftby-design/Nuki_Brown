@@ -168,7 +168,7 @@ class NukiBrownCard extends HTMLElement {
         ${this._section("Permanent codes", groups.permanent, "No permanent codes.", "perm")}
         ${this._fold("ended", `Ended codes${groups.ended.length ? ` (${groups.ended.length})` : ""}`,
           groups.ended.length ? groups.ended.map((c) => this._codeHtml(c, "ended")).join("") : `<p class="empty">None.</p>`)}
-        ${this._fold("activity", "Activity", this._activityHtml(e))}
+        ${this._activitySection(e)}
         ${this._fold("tools", "Something not right?", this._toolsHtml(e))}
       </div>
     </ha-card>`;
@@ -295,8 +295,16 @@ class NukiBrownCard extends HTMLElement {
       ${open ? `<div class="fold-b">${inner}</div>` : ""}</div>`;
   }
 
-  _activityHtml(e) {
+  _activitySection(e) {
     const recent = this._st(e.activity)?.attributes?.recent || [];
+    const open = this._ui.activity, more = recent.length - 3;
+    const btn = more > 0
+      ? `<button class="btn wide more" data-a="fold" data-k="activity" aria-expanded="${open}">${open ? "Show less" : `Show all activity (${more} more)`}</button>` : "";
+    return `<div class="sec"><div class="h2">Activity</div>
+      <div class="actbox">${this._activityHtml(open ? recent : recent.slice(0, 3))}</div>${btn}</div>`;
+  }
+
+  _activityHtml(recent) {
     if (!recent.length) return `<p class="empty">No activity recorded yet.</p>`;
     let day = "", out = "";
     for (const ev of recent) {
@@ -525,6 +533,8 @@ ha-card{overflow:hidden}
 .fold.open .fold-h ha-icon{transform:rotate(180deg)}
 .fold-b{padding:0 14px 14px}
 .day{font-size:12px;font-weight:700;color:var(--nb-mut);margin:12px 0 4px}
+.actbox{border:1px solid var(--nb-line);border-radius:14px;padding:0 14px 4px}
+.btn.more{margin-top:8px}
 .ev{display:flex;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--nb-line)}
 .ev:last-child{border-bottom:0}
 .dot{width:32px;height:32px;border-radius:10px;flex:none;display:flex;align-items:center;justify-content:center;background:color-mix(in srgb,var(--nb-ok) 15%,transparent);color:var(--nb-ok)}

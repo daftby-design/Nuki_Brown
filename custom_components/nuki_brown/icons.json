@@ -30,6 +30,9 @@
       },
       "delete_expired": {
         "default": "mdi:delete-clock"
+      },
+      "test_alert": {
+        "default": "mdi:bell-ring"
       }
     }
   },

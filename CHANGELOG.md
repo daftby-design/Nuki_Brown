@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.2.0
+
+- Door alerts: a notification when the door is locked, unlocked or a wrong code is typed, through any notify action
+  (Home Assistant phone app, Pushover, …). The activity log is checked every minute while alerts are on.
+- Quiet hours with chosen events still allowed through, and a morning summary of what happened overnight.
+- Events within a minute of each other arrive as one alert, e.g. "Door: unlocked, opened, locked at 18:02".
+- Wrong-code alerts are time-sensitive in the Home Assistant app and high priority in Pushover.
+- New `nuki_brown_door_alert` event and a **Send test door alert** button.
+- The **Configure** button now has two pages: Guest door codes and Door alerts.
+- Dashboard card: Activity now always shows the three most recent events, with **Show all activity** for the rest.
+
 ## 1.1.0
 
 - New dashboard card (`custom:nuki-brown-card`), loaded automatically: lock status and Lock now, codes grouped into

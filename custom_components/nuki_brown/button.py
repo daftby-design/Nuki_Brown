@@ -1,4 +1,4 @@
-"""Buttons: check bookings now, ask the lock to sync, delete expired codes."""
+"""Buttons: check bookings now, ask the lock to sync, delete expired codes, send a test door alert."""
 from __future__ import annotations
 
 from collections.abc import Awaitable, Callable
@@ -39,6 +39,8 @@ BUTTONS: tuple[NukiBrownButtonDescription, ...] = (
                                press=_sync),
     NukiBrownButtonDescription(key="delete_expired", translation_key="delete_expired",
                                entity_category=EntityCategory.CONFIG, press=_expired),
+    NukiBrownButtonDescription(key="test_alert", translation_key="test_alert",
+                               entity_category=EntityCategory.CONFIG, press=lambda c: c.async_test_alert()),
 )
 
 

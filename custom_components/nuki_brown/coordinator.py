@@ -11,17 +11,21 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ConfigEntryAuthFailed, HomeAssistantError
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
+from homeassistant.helpers.event import async_call_later, async_track_time_interval
 from homeassistant.helpers.storage import Store
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 from homeassistant.util import dt as dt_util
 
-from . import bookings
+from . import alerts, bookings
 from .api import NukiWebApi, NukiWebAuthError, NukiWebError, fetch_calendar
 from .const import (
-    BOOKINGS_INTERVAL, CODE_PREFIX, CONF_AIRBNB_URL, CONF_AUTO_DELETE, CONF_AUTO_DELETE_DAYS, CONF_BOOKING_URL,
-    CONF_CHECK_IN, CONF_CHECK_OUT, CONF_HOURS_AHEAD, CONF_LOCK_ID, CONF_MAX_NIGHTS, CONF_NOTIFY,
-    DEFAULT_AUTO_DELETE, DEFAULT_AUTO_DELETE_DAYS, DEFAULT_CHECK_IN, DEFAULT_CHECK_OUT, DEFAULT_HOURS_AHEAD,
-    DEFAULT_MAX_NIGHTS, DOMAIN, EVENT_CODE_CREATED, EVENT_CODE_REVOKED, UPDATE_INTERVAL,
+    ALERT_COMBINE_WINDOW, ALERT_INTERVAL, ALERT_MAX_AGE, BOOKINGS_INTERVAL, CODE_PREFIX, CONF_AIRBNB_URL,
+    CONF_ALERT_COMBINE, CONF_ALERT_NOTIFY, CONF_ALERT_ON, CONF_ALERTS, CONF_AUTO_DELETE, CONF_AUTO_DELETE_DAYS,
+    CONF_BOOKING_URL, CONF_CHECK_IN, CONF_CHECK_OUT, CONF_HOURS_AHEAD, CONF_LOCK_ID, CONF_MAX_NIGHTS, CONF_NOTIFY,
+    CONF_QUIET, CONF_QUIET_ALWAYS, CONF_QUIET_END, CONF_QUIET_START, CONF_QUIET_SUMMARY, DEFAULT_AUTO_DELETE,
+    DEFAULT_AUTO_DELETE_DAYS, DEFAULT_CHECK_IN, DEFAULT_CHECK_OUT, DEFAULT_HOURS_AHEAD, DEFAULT_MAX_NIGHTS,
+    DEFAULT_QUIET_END, DEFAULT_QUIET_START, DOMAIN, EVENT_CODE_CREATED, EVENT_CODE_REVOKED, EVENT_DOOR_ALERT,
+    UPDATE_INTERVAL,
 )
 
 _LOGGER = logging.getLogger(__name__)
@@ -63,6 +67,14 @@ class NukiBrownCoordinator(DataUpdateCoordinator[NukiBrownData]):
         self._next_booking_run: datetime | None = None
         self._last_booking_run: datetime | None = None
         self._booking_problem: str | None = None
+        # door alerts
+        self._seen: set[str] = set()
+        self._held: list[str] = []               # held back during quiet hours, for the morning summary
+        self._pending: list[alerts.Pending] = []  # waiting a moment in case more events follow
+        self._was_quiet: bool | None = None
+        self._alert_busy = False
+        self._alert_unsubs: list = []
+        self._alert_retry = None
 
     # ---- settings ----
     def opt(self, key: str, default: Any) -> Any:
@@ -76,6 +88,10 @@ class NukiBrownCoordinator(DataUpdateCoordinator[NukiBrownData]):
     async def _async_setup(self) -> None:
         stored = await self._store.async_load() or {}
         self.records = stored.get("records", {})
+        saved = stored.get("alerts", {})
+        self._seen = set(saved.get("seen", []))
+        self._held = list(saved.get("held", []))
+        self._pending = [alerts.Pending.from_dict(p) for p in saved.get("pending", [])]
 
     async def _async_update_data(self) -> NukiBrownData:
         async with self._run_lock:
@@ -210,7 +226,115 @@ class NukiBrownCoordinator(DataUpdateCoordinator[NukiBrownData]):
             _LOGGER.warning("Couldn't send the door-code notification via notify.%s: %s", service, err)
 
     async def _save(self) -> None:
-        await self._store.async_save({"records": self.records})
+        await self._store.async_save({"records": self.records, "alerts": {
+            "seen": sorted(self._seen)[-500:], "held": self._held, "pending": [p.as_dict() for p in self._pending]}})
+
+    # ---- door alerts ----
+    @property
+    def alerts_on(self) -> bool:
+        return bool(self.opt(CONF_ALERTS, False))
+
+    def async_start_alerts(self) -> None:
+        """Check the activity log every minute while door alerts are switched on."""
+        if not self.alerts_on:
+            return
+        self._alert_unsubs.append(async_track_time_interval(self.hass, self._alert_tick, ALERT_INTERVAL))
+        self.hass.async_create_task(self._alert_tick())
+
+    def async_stop_alerts(self) -> None:
+        for unsub in self._alert_unsubs:
+            unsub()
+        self._alert_unsubs.clear()
+        if self._alert_retry:
+            self._alert_retry()
+            self._alert_retry = None
+
+    def _quiet_times(self) -> tuple[time | None, time | None]:
+        if not self.opt(CONF_QUIET, False):
+            return None, None
+        return (_parse_time(self.opt(CONF_QUIET_START, DEFAULT_QUIET_START), DEFAULT_QUIET_START),
+                _parse_time(self.opt(CONF_QUIET_END, DEFAULT_QUIET_END), DEFAULT_QUIET_END))
+
+    async def _alert_tick(self, _now: datetime | None = None) -> None:
+        if self._alert_busy:
+            return
+        self._alert_busy = True
+        try:
+            await self._check_alerts()
+        finally:
+            self._alert_busy = False
+
+    async def _check_alerts(self) -> None:
+        try:
+            log = await self.api.activity(self.lock_id, limit=20)
+        except NukiWebError as err:        # includes sign-in problems; the main refresh reports those
+            _LOGGER.debug("Door alerts: couldn't read the activity log: %s", err)
+            return
+        now = dt_util.now()
+        quiet = alerts.in_quiet_hours(now.time(), *self._quiet_times())
+        first_run = not self._seen
+        alert_on = set(self.opt(CONF_ALERT_ON, alerts.DEFAULT_ALERT_ON))
+        always = set(self.opt(CONF_QUIET_ALWAYS, ["wrong_code"]))
+        new = False
+        for entry in reversed(log):                       # oldest first
+            key = alerts.event_key(entry)
+            if key in self._seen:
+                continue
+            self._seen.add(key)
+            new = True
+            if first_run:
+                continue                                  # don't alert on history from before alerts were on
+            kind, text = alerts.describe(entry, CODE_PREFIX)
+            if kind not in alert_on:
+                continue
+            when = dt_util.parse_datetime(entry.get("date") or "") or now
+            if now - when > ALERT_MAX_AGE:
+                continue
+            line = f"{dt_util.as_local(when):%H:%M} {text}"
+            if quiet and kind not in always:
+                self._held.append(line)
+            else:
+                self._pending.append(alerts.Pending(when, kind, line))
+
+        window = ALERT_COMBINE_WINDOW if self.opt(CONF_ALERT_COMBINE, True) else timedelta(0)
+        ready, self._pending, wait = alerts.ready_groups(self._pending, now, window)
+        for group in ready:
+            await self._send_alert(alerts.make_alert(group, self.tz))
+        if wait is not None:                              # check again as soon as the group is complete
+            if self._alert_retry:
+                self._alert_retry()
+            self._alert_retry = async_call_later(self.hass, wait.total_seconds() + 3, self._alert_retry_fired)
+
+        if self._was_quiet and not quiet:
+            if self._held and self.opt(CONF_QUIET_SUMMARY, True):
+                await self._send_alert(alerts.summary_alert(self._held))
+            self._held = []
+        self._was_quiet = quiet
+        if new:
+            await self._save()
+            if not first_run:
+                await self.async_request_refresh()        # show the new lock state without waiting 5 minutes
+
+    async def _alert_retry_fired(self, _now: datetime) -> None:
+        self._alert_retry = None
+        await self._alert_tick()
+
+    async def _send_alert(self, alert: alerts.Alert) -> None:
+        self.hass.bus.async_fire(EVENT_DOOR_ALERT, {"title": alert.title, "message": alert.message,
+                                                    "urgent": alert.urgent, "kinds": alert.kinds, "lock_id": self.lock_id})
+        target = (self.opt(CONF_ALERT_NOTIFY, "") or "").strip().removeprefix("notify.")
+        if not target:
+            return
+        payload: dict[str, Any] = {"title": alert.title, "message": alert.message}
+        if data := alerts.notify_data(target, alert.urgent):
+            payload["data"] = data
+        try:
+            await self.hass.services.async_call("notify", target, payload, blocking=True)
+        except (HomeAssistantError, ValueError) as err:
+            _LOGGER.warning("Couldn't send the door alert via notify.%s: %s", target, err)
+
+    async def async_test_alert(self) -> None:
+        await self._send_alert(alerts.Alert("Test: door alert", f"{dt_util.now():%H:%M} This is a test door alert from Nuki Brown.", False))
 
     def _forget_finished(self, now: datetime) -> None:
         old = [n for n, r in self.records.items() if datetime.fromisoformat(r["until"]) < now - timedelta(days=2)]

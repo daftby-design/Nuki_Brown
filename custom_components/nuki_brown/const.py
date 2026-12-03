@@ -6,7 +6,7 @@ from typing import Final
 
 DOMAIN: Final = "nuki_brown"
 API_URL: Final = "https://api.nuki.io"
-VERSION: Final = "1.1.0"
+VERSION: Final = "1.2.0"
 CARD_URL: Final = "/nuki_brown/nuki-brown-card.js"
 
 CONF_LOCK_ID: Final = "lock_id"
@@ -20,12 +20,24 @@ CONF_AUTO_DELETE: Final = "auto_delete"
 CONF_AUTO_DELETE_DAYS: Final = "auto_delete_days"
 CONF_NOTIFY: Final = "notify_service"
 
+CONF_ALERTS: Final = "door_alerts"
+CONF_ALERT_ON: Final = "alert_on"
+CONF_ALERT_NOTIFY: Final = "alert_notify_service"
+CONF_ALERT_COMBINE: Final = "alert_combine"
+CONF_QUIET: Final = "quiet_hours"
+CONF_QUIET_START: Final = "quiet_start"
+CONF_QUIET_END: Final = "quiet_end"
+CONF_QUIET_ALWAYS: Final = "quiet_always_send"
+CONF_QUIET_SUMMARY: Final = "quiet_summary"
+
 DEFAULT_CHECK_IN: Final = "15:00:00"
 DEFAULT_CHECK_OUT: Final = "11:00:00"
 DEFAULT_HOURS_AHEAD: Final = 30
 DEFAULT_MAX_NIGHTS: Final = 30
 DEFAULT_AUTO_DELETE: Final = True
 DEFAULT_AUTO_DELETE_DAYS: Final = 1
+DEFAULT_QUIET_START: Final = "00:00:00"
+DEFAULT_QUIET_END: Final = "09:00:00"
 
 # Codes this integration creates for Booking.com guests are named "BDC <arrival date>",
 # the same as the original script, so existing codes are recognised.
@@ -33,9 +45,13 @@ CODE_PREFIX: Final = "BDC "
 
 UPDATE_INTERVAL: Final = timedelta(minutes=5)       # lock state, codes, activity log
 BOOKINGS_INTERVAL: Final = timedelta(minutes=15)    # calendars and the create/revoke/clean-up run
+ALERT_INTERVAL: Final = timedelta(minutes=1)        # activity log check while door alerts are on
+ALERT_COMBINE_WINDOW: Final = timedelta(minutes=1)  # events closer together than this become one alert
+ALERT_MAX_AGE: Final = timedelta(minutes=15)        # never alert about older events (e.g. after a restart)
 
 EVENT_CODE_CREATED: Final = f"{DOMAIN}_code_created"
 EVENT_CODE_REVOKED: Final = f"{DOMAIN}_code_revoked"
+EVENT_DOOR_ALERT: Final = f"{DOMAIN}_door_alert"
 
 SERVICE_CREATE_CODE: Final = "create_code"
 SERVICE_DELETE_CODE: Final = "delete_code"

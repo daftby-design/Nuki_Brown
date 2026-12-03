@@ -56,6 +56,13 @@
   "options": {
     "step": {
       "init": {
+        "title": "Nuki Brown settings",
+        "menu_options": {
+          "bookings": "Guest door codes",
+          "alerts": "Door alerts"
+        }
+      },
+      "bookings": {
         "title": "Guest door codes",
         "data": {
           "booking_ical_url": "Booking.com calendar link",
@@ -75,6 +82,27 @@
           "max_nights": "Calendar entries longer than this are treated as closures, so they get no code.",
           "auto_delete": "Removes keypad codes whose end date has passed, keeping the keypad tidy. Codes with no end date are never removed.",
           "notify_service": "Optional. A notify action, for example notify.mobile_app_your_phone. Each new code and the guest message are sent there."
+        }
+      },
+      "alerts": {
+        "title": "Door alerts",
+        "description": "A message when the door is locked, unlocked or a wrong code is typed. The lock's activity is checked every minute while alerts are on.",
+        "data": {
+          "door_alerts": "Send door alerts",
+          "alert_notify_service": "Send alerts to",
+          "alert_on": "Alert me when",
+          "alert_combine": "Combine events within a minute into one alert",
+          "quiet_hours": "Quiet hours",
+          "quiet_start": "Quiet from",
+          "quiet_end": "Quiet until",
+          "quiet_always_send": "Still send during quiet hours",
+          "quiet_summary": "Morning summary of what happened during quiet hours"
+        },
+        "data_description": {
+          "alert_notify_service": "A notify action, for example notify.mobile_app_your_iphone or notify.pushover. Wrong-code alerts are sent as time-sensitive in the Home Assistant app, and as high priority with Pushover. Leave empty to use only the nuki_brown_door_alert event in automations.",
+          "alert_combine": "Alerts then arrive about a minute after the first event.",
+          "quiet_hours": "No alerts between the two times below.",
+          "quiet_summary": "One message when quiet hours end, listing what happened."
         }
       }
     },
@@ -129,6 +157,9 @@
       },
       "delete_expired": {
         "name": "Delete ended codes"
+      },
+      "test_alert": {
+        "name": "Send test door alert"
       }
     }
   },
@@ -208,6 +239,18 @@
     },
     "entry_not_loaded": {
       "message": "That Nuki Brown lock isn't loaded. Check the integration page for errors."
+    }
+  },
+  "selector": {
+    "alert_kind": {
+      "options": {
+        "unlocked": "Unlocked",
+        "locked": "Locked",
+        "opened": "Opened (unlatched)",
+        "wrong_code": "Wrong code",
+        "door_opened": "Door opened",
+        "door_closed": "Door closed"
+      }
     }
   }
 }
