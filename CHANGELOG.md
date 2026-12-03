@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.1.0
+
+- New dashboard card (`custom:nuki-brown-card`), loaded automatically: lock status and Lock now, codes grouped into
+  staying now, coming up, permanent and ended, with copy, send and remove; new code form; activity timeline; check
+  bookings, sync and remove ended codes.
+- The Last activity sensor now lists the 20 most recent events in a `recent` attribute.
+- The Active door codes sensor now includes the check-in and check-out times for the card.
+
 ## 1.0.0
 
 First release, ported from the Nuki Brown door-code script and web page.

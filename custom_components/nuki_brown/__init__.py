@@ -1,6 +1,10 @@
 """Nuki Brown: Booking.com and Airbnb guest door codes for Nuki keypads."""
 from __future__ import annotations
 
+from pathlib import Path
+
+from homeassistant.components.frontend import add_extra_js_url
+from homeassistant.components.http import StaticPathConfig
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.const import CONF_API_TOKEN, Platform
 from homeassistant.core import HomeAssistant, ServiceCall, ServiceResponse, SupportsResponse
@@ -13,7 +17,7 @@ import voluptuous as vol
 
 from .api import NukiWebApi, NukiWebError
 from .const import (
-    ATTR_BOOKING, ATTR_CODE, ATTR_CONFIG_ENTRY_ID, ATTR_END, ATTR_NAME, ATTR_START, DOMAIN,
+    ATTR_BOOKING, ATTR_CODE, ATTR_CONFIG_ENTRY_ID, ATTR_END, ATTR_NAME, ATTR_START, CARD_URL, DOMAIN, VERSION,
     SERVICE_CHECK_BOOKINGS, SERVICE_CREATE_CODE, SERVICE_DELETE_CODE, SERVICE_DELETE_EXPIRED,
 )
 from .coordinator import NukiBrownConfigEntry, NukiBrownCoordinator
@@ -34,7 +38,8 @@ EXPIRED_SCHEMA = ENTRY_SCHEMA.extend({vol.Optional("older_than_days", default=0)
 
 
 async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
-    """Register the integration's actions."""
+    """Register the integration's actions and its dashboard card."""
+    await _async_register_card(hass)
 
     def coordinator_for(call: ServiceCall) -> NukiBrownCoordinator:
         entry = hass.config_entries.async_get_entry(call.data[ATTR_CONFIG_ENTRY_ID])
@@ -83,6 +88,15 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
                                  supports_response=SupportsResponse.OPTIONAL)
     hass.services.async_register(DOMAIN, SERVICE_CHECK_BOOKINGS, check_bookings, schema=ENTRY_SCHEMA)
     return True
+
+
+async def _async_register_card(hass: HomeAssistant) -> None:
+    """Serve the Nuki Brown card and load it on every dashboard, so no manual resource is needed."""
+    if hass.http is None:       # e.g. while checking the configuration
+        return
+    path = Path(__file__).parent / "frontend" / "nuki-brown-card.js"
+    await hass.http.async_register_static_paths([StaticPathConfig(CARD_URL, str(path), True)])
+    add_extra_js_url(hass, f"{CARD_URL}?v={VERSION}")
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: NukiBrownConfigEntry) -> bool:

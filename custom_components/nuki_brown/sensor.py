@@ -15,7 +15,10 @@ from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.util import dt as dt_util
 
 from . import bookings
-from .const import CODE_PREFIX, DOOR_SENSOR_ABSENT, DOOR_STATES, LOG_ACTIONS, LOG_TRIGGERS
+from .const import (
+    CODE_PREFIX, CONF_CHECK_IN, CONF_CHECK_OUT, DEFAULT_CHECK_IN, DEFAULT_CHECK_OUT, DOOR_SENSOR_ABSENT, DOOR_STATES,
+    LOG_ACTIONS, LOG_TRIGGERS,
+)
 from .coordinator import NukiBrownConfigEntry, NukiBrownCoordinator, NukiBrownData
 from .entity import NukiBrownEntity
 
@@ -56,15 +59,29 @@ class NukiBrownSensorDescription(SensorEntityDescription):
     exists: Callable[[NukiBrownData], bool] = lambda data: True
 
 
-def _activity_attrs(data: NukiBrownData, _c) -> dict[str, Any]:
-    e = _last_event(data)
-    if not e:
-        return {}
+def _event(e: dict[str, Any]) -> dict[str, Any]:
     how = "keypad" if e.get("source") == 1 else "fingerprint" if e.get("source") == 2 else LOG_TRIGGERS.get(e.get("trigger"))
-    return {"event": LOG_ACTIONS.get(e.get("action"), f"action_{e.get('action')}"),
+    return {"date": e.get("date"),
+            "event": LOG_ACTIONS.get(e.get("action"), f"action_{e.get('action')}"),
             "by": bookings.friendly_name(e.get("name") or "", CODE_PREFIX) or None,
             "how": how, "succeeded": e.get("state", 0) == 0,
             "wrong_code": e.get("state") == 224}
+
+
+def _activity_attrs(data: NukiBrownData, _c) -> dict[str, Any]:
+    e = _last_event(data)
+    if not e:
+        return {"recent": []}
+    latest = _event(e)
+    latest.pop("date")
+    return {**latest, "recent": [_event(x) for x in data.activity[:20]]}
+
+
+def _codes_attrs(data: NukiBrownData, c: NukiBrownCoordinator) -> dict[str, Any]:
+    """The codes, plus what the dashboard card needs to create and delete them."""
+    return {"codes": _codes(data, c), "config_entry_id": c.config_entry.entry_id,
+            "check_in": c.opt(CONF_CHECK_IN, DEFAULT_CHECK_IN), "check_out": c.opt(CONF_CHECK_OUT, DEFAULT_CHECK_OUT),
+            "code_prefix": CODE_PREFIX}
 
 
 SENSORS: tuple[NukiBrownSensorDescription, ...] = (
@@ -83,7 +100,7 @@ SENSORS: tuple[NukiBrownSensorDescription, ...] = (
     NukiBrownSensorDescription(
         key="active_codes", translation_key="active_codes", state_class=SensorStateClass.MEASUREMENT,
         value=lambda d, c: sum(1 for x in _codes(d, c) if x["status"] == "active"),
-        attrs=lambda d, c: {"codes": _codes(d, c)},
+        attrs=_codes_attrs,
     ),
     NukiBrownSensorDescription(
         key="next_arrival", translation_key="next_arrival", device_class=SensorDeviceClass.TIMESTAMP,
@@ -114,7 +131,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: NukiBrownConfigEntry,
 class NukiBrownSensor(NukiBrownEntity, SensorEntity):
     entity_description: NukiBrownSensorDescription
     # Door codes stay out of the recorder database, so they don't end up in history.
-    _unrecorded_attributes = frozenset({"codes", "code"})
+    _unrecorded_attributes = frozenset({"codes", "code", "recent", "config_entry_id", "check_in", "check_out",
+                                        "code_prefix"})
 
     def __init__(self, coordinator: NukiBrownCoordinator, description: NukiBrownSensorDescription) -> None:
         super().__init__(coordinator, description.key)

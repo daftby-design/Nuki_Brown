@@ -6,6 +6,8 @@ from typing import Final
 
 DOMAIN: Final = "nuki_brown"
 API_URL: Final = "https://api.nuki.io"
+VERSION: Final = "1.1.0"
+CARD_URL: Final = "/nuki_brown/nuki-brown-card.js"
 
 CONF_LOCK_ID: Final = "lock_id"
 CONF_BOOKING_URL: Final = "booking_ical_url"

@@ -1,12 +1,18 @@
 {
   "domain": "nuki_brown",
   "name": "Nuki Brown",
-  "codeowners": ["@daftby-design"],
+  "codeowners": [
+    "@daftby-design"
+  ],
   "config_flow": true,
+  "dependencies": [
+    "frontend",
+    "http"
+  ],
   "documentation": "https://github.com/daftby-design/Nuki_Brown",
   "integration_type": "device",
   "iot_class": "cloud_polling",
   "issue_tracker": "https://github.com/daftby-design/Nuki_Brown/issues",
   "requirements": [],
-  "version": "1.0.0"
+  "version": "1.1.0"
 }

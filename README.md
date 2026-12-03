@@ -59,6 +59,37 @@ Everything else can be changed later under the integration's **Configure** butto
 Codes created for Booking.com guests are named `BDC <arrival date>` on the lock, for example `BDC 20261201`. Codes made
 by the earlier Nuki Brown script use the same names, so they're recognised and never duplicated.
 
+## Dashboard card
+
+Nuki Brown comes with a dashboard card that shows the lock, its battery and door, every keypad code and recent
+activity, with buttons to lock the door, create, send and remove codes. It's loaded automatically, so there's nothing
+extra to install.
+
+Edit a dashboard → **Add card** → search for **Nuki Brown**, or add it in YAML:
+
+```yaml
+type: custom:nuki-brown-card
+entity: lock.annexe_door                # your Nuki Brown lock
+title: The Annexe                       # optional, defaults to the lock's name
+image: /local/annexe.jpg                # optional header photo
+guide_image: /local/lock_guide.png      # optional door guide picture, shown and shared with guests
+show_unlock: false                      # optional, adds an Unlock button
+```
+
+Put any photos in your Home Assistant `config/www` folder; `/local/...` points there.
+
+| Part of the card | What it does |
+| --- | --- |
+| Lock status | Locked or unlocked, door open or closed, battery level and warnings, and **Lock now**. |
+| New door code | Guest's name and arrival and leaving days; the code works from your check-in to check-out time. |
+| Staying now / Coming up | Guest codes, each with **Copy**, **Send** and **Remove**. **Send** shows the guest message with Share, Copy, Text and Email. |
+| Permanent codes | Codes with no end date, such as a cleaner's. Never removed automatically. |
+| Ended codes / Activity | Folded away: ended codes, and the latest lock activity grouped by day. |
+| Something not right? | Check bookings now, Sync with lock, Remove all ended codes. |
+
+**Share** can attach the door guide picture on phones that support it; on others, press and hold the picture to save
+it.
+
 ## Entities
 
 | Entity | Notes |
