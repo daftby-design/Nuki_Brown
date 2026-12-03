@@ -1,0 +1,50 @@
+{
+  "entity": {
+    "sensor": {
+      "door": {
+        "default": "mdi:door",
+        "state": {
+          "open": "mdi:door-open",
+          "closed": "mdi:door-closed"
+        }
+      },
+      "active_codes": {
+        "default": "mdi:dialpad"
+      },
+      "next_arrival": {
+        "default": "mdi:account-clock"
+      },
+      "last_activity": {
+        "default": "mdi:history"
+      },
+      "last_booking_check": {
+        "default": "mdi:calendar-sync"
+      }
+    },
+    "button": {
+      "check_bookings": {
+        "default": "mdi:calendar-refresh"
+      },
+      "sync": {
+        "default": "mdi:sync"
+      },
+      "delete_expired": {
+        "default": "mdi:delete-clock"
+      }
+    }
+  },
+  "services": {
+    "create_code": {
+      "service": "mdi:dialpad"
+    },
+    "delete_code": {
+      "service": "mdi:delete"
+    },
+    "delete_expired_codes": {
+      "service": "mdi:delete-clock"
+    },
+    "check_bookings": {
+      "service": "mdi:calendar-refresh"
+    }
+  }
+}

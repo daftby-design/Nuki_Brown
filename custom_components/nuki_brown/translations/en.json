@@ -1,0 +1,213 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Connect to Nuki Web",
+        "description": "Create an API token at web.nuki.io (Menu → API → Generate API token) and paste it here.",
+        "data": {
+          "api_token": "API token"
+        },
+        "data_description": {
+          "api_token": "The Nuki Web API token. It needs permission to read and change your locks and keypad codes."
+        }
+      },
+      "lock": {
+        "title": "Choose the lock",
+        "data": {
+          "lock_id": "Lock"
+        }
+      },
+      "bookings": {
+        "title": "Booking calendars",
+        "description": "Optional. Paste the calendar export links so guest door codes are created automatically. You can add or change these later under Configure.",
+        "data": {
+          "booking_ical_url": "Booking.com calendar link",
+          "airbnb_ical_url": "Airbnb calendar link",
+          "check_in_time": "Check-in time",
+          "check_out_time": "Check-out time"
+        },
+        "data_description": {
+          "booking_ical_url": "Booking.com extranet → Rates & Availability → Sync calendars → Export calendar. Each stay gets one keypad code.",
+          "airbnb_ical_url": "Airbnb → Calendar → Availability → Sync calendars → Export calendar. Stays that are Airbnb reservations get no extra code, because Nuki's own Airbnb link handles them.",
+          "check_in_time": "Codes start working at this time on the arrival day.",
+          "check_out_time": "Codes stop working at this time on the leaving day."
+        }
+      },
+      "reauth_confirm": {
+        "title": "Nuki rejected the API token",
+        "description": "Generate a new API token at web.nuki.io and paste it here.",
+        "data": {
+          "api_token": "API token"
+        }
+      }
+    },
+    "error": {
+      "invalid_auth": "Nuki rejected that API token.",
+      "cannot_connect": "Couldn't reach Nuki Web. Check your internet connection and try again.",
+      "no_locks": "This Nuki account has no locks. Check the lock is set up in Nuki Web.",
+      "wrong_account": "That token belongs to a Nuki account without this lock.",
+      "invalid_url": "Enter a full link starting with https://"
+    },
+    "abort": {
+      "already_configured": "This lock is already set up.",
+      "reauth_successful": "The new API token works."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Guest door codes",
+        "data": {
+          "booking_ical_url": "Booking.com calendar link",
+          "airbnb_ical_url": "Airbnb calendar link",
+          "check_in_time": "Check-in time",
+          "check_out_time": "Check-out time",
+          "hours_ahead": "Create codes this many hours before check-in",
+          "max_nights": "Longest real stay (nights)",
+          "auto_delete": "Delete ended codes automatically",
+          "auto_delete_days": "Days to wait after a code ends",
+          "notify_service": "Send new codes to"
+        },
+        "data_description": {
+          "booking_ical_url": "Leave empty to stop creating Booking.com codes.",
+          "airbnb_ical_url": "Optional. Used so Airbnb guests don't get a second code.",
+          "hours_ahead": "With a 15:00 check-in, 30 hours means the code is made at 09:00 the day before.",
+          "max_nights": "Calendar entries longer than this are treated as closures, so they get no code.",
+          "auto_delete": "Removes keypad codes whose end date has passed, keeping the keypad tidy. Codes with no end date are never removed.",
+          "notify_service": "Optional. A notify action, for example notify.mobile_app_your_phone. Each new code and the guest message are sent there."
+        }
+      }
+    },
+    "error": {
+      "invalid_url": "Enter a full link starting with https://",
+      "unknown_notify": "There's no notify action with that name. Check it under Developer tools → Actions."
+    }
+  },
+  "entity": {
+    "sensor": {
+      "door": {
+        "name": "Door sensor state",
+        "state": {
+          "closed": "Closed",
+          "open": "Open",
+          "unknown": "Unknown",
+          "calibrating": "Calibrating",
+          "uncalibrated": "Not calibrated",
+          "removed": "Sensor removed"
+        }
+      },
+      "active_codes": {
+        "name": "Active door codes"
+      },
+      "next_arrival": {
+        "name": "Next guest code starts"
+      },
+      "last_activity": {
+        "name": "Last activity"
+      },
+      "last_booking_check": {
+        "name": "Last booking check"
+      }
+    },
+    "binary_sensor": {
+      "lock_battery": {
+        "name": "Lock battery"
+      },
+      "keypad_battery": {
+        "name": "Keypad battery"
+      },
+      "connected": {
+        "name": "Connected to Nuki"
+      }
+    },
+    "button": {
+      "check_bookings": {
+        "name": "Check bookings now"
+      },
+      "sync": {
+        "name": "Sync with lock"
+      },
+      "delete_expired": {
+        "name": "Delete ended codes"
+      }
+    }
+  },
+  "services": {
+    "create_code": {
+      "name": "Create door code",
+      "description": "Creates a keypad code that works between two times. Returns the code and a ready-to-send guest message.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Lock",
+          "description": "The Nuki Brown lock to add the code to."
+        },
+        "name": {
+          "name": "Name",
+          "description": "Who the code is for (20 characters at most)."
+        },
+        "start": {
+          "name": "Start",
+          "description": "When the code starts working."
+        },
+        "end": {
+          "name": "End",
+          "description": "When the code stops working."
+        },
+        "code": {
+          "name": "Code",
+          "description": "Optional. Six digits using 1 to 9, not starting with 12. Leave empty for a random code."
+        },
+        "booking_com": {
+          "name": "Booking.com guest",
+          "description": "Marks the code as a Booking.com guest code (adds the 'BDC ' prefix)."
+        }
+      }
+    },
+    "delete_code": {
+      "name": "Delete door code",
+      "description": "Deletes a keypad code by its name.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Lock",
+          "description": "The Nuki Brown lock the code is on."
+        },
+        "name": {
+          "name": "Name",
+          "description": "The code's name exactly as Nuki shows it, for example BDC 20261201."
+        }
+      }
+    },
+    "delete_expired_codes": {
+      "name": "Delete ended codes",
+      "description": "Deletes keypad codes whose end date has passed. Codes with no end date are kept.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Lock",
+          "description": "The Nuki Brown lock to tidy up."
+        },
+        "older_than_days": {
+          "name": "Ended at least",
+          "description": "Only delete codes that ended at least this many days ago."
+        }
+      }
+    },
+    "check_bookings": {
+      "name": "Check bookings now",
+      "description": "Reads the booking calendars and creates or revokes codes straight away instead of waiting for the next check.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Lock",
+          "description": "The Nuki Brown lock to check."
+        }
+      }
+    }
+  },
+  "exceptions": {
+    "entry_not_found": {
+      "message": "That Nuki Brown lock wasn't found."
+    },
+    "entry_not_loaded": {
+      "message": "That Nuki Brown lock isn't loaded. Check the integration page for errors."
+    }
+  }
+}

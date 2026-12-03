@@ -1,0 +1,68 @@
+create_code:
+  fields:
+    config_entry_id:
+      required: true
+      selector:
+        config_entry:
+          integration: nuki_brown
+    name:
+      required: true
+      example: "Sarah Jones"
+      selector:
+        text:
+    start:
+      required: true
+      selector:
+        datetime:
+    end:
+      required: true
+      selector:
+        datetime:
+    code:
+      required: false
+      example: "582941"
+      selector:
+        text:
+    booking_com:
+      required: false
+      default: false
+      selector:
+        boolean:
+
+delete_code:
+  fields:
+    config_entry_id:
+      required: true
+      selector:
+        config_entry:
+          integration: nuki_brown
+    name:
+      required: true
+      example: "BDC 20261201"
+      selector:
+        text:
+
+delete_expired_codes:
+  fields:
+    config_entry_id:
+      required: true
+      selector:
+        config_entry:
+          integration: nuki_brown
+    older_than_days:
+      required: false
+      default: 0
+      selector:
+        number:
+          min: 0
+          max: 30
+          unit_of_measurement: d
+          mode: box
+
+check_bookings:
+  fields:
+    config_entry_id:
+      required: true
+      selector:
+        config_entry:
+          integration: nuki_brown
