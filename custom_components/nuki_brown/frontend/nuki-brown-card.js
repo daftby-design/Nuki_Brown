@@ -9,7 +9,7 @@
  *   guide_image: /local/lock_guide.png  # optional "how to use the door" picture, shown and shared with guests
  *   show_unlock: false                # optional, adds an Unlock button
  */
-const CARD_VERSION = "1.1.0";
+const CARD_VERSION = "1.2.1";
 
 const EVENTS = {
   unlocked: ["Unlocked", "mdi:lock-open-variant", "unlock"],

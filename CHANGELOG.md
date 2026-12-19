@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.2.1
+
+- Added the Locks & access category to the manifest, which clears the HACS "no categories" warning.
+- Releases are now published on GitHub, so HACS shows the version number and offers updates instead of tracking
+  commits.
+- The dashboard card now reports the same version as the integration.
+
 ## 1.2.0
 
 - Door alerts: a notification when the door is locked, unlocked or a wrong code is typed, through any notify action
