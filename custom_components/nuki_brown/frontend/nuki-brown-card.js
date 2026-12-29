@@ -9,7 +9,7 @@
  *   guide_image: /local/lock_guide.png  # optional "how to use the door" picture, shown and shared with guests
  *   show_unlock: false                # optional, adds an Unlock button
  */
-const CARD_VERSION = "1.2.1";
+const CARD_VERSION = "1.2.2";
 
 const EVENTS = {
   unlocked: ["Unlocked", "mdi:lock-open-variant", "unlock"],
@@ -291,7 +291,7 @@ class NukiBrownCard extends HTMLElement {
 
   _fold(key, title, inner) {
     const open = this._ui[key];
-    return `<div class="fold ${open ? "open" : ""}"><button class="fold-h" data-a="fold" data-k="${key}"><span>${esc(title)}</span><ha-icon icon="mdi:chevron-down"></ha-icon></button>
+    return `<div class="fold ${open ? "open" : ""}"><button class="fold-h" data-a="fold" data-k="${key}" aria-expanded="${!!open}"><span>${esc(title)}</span><ha-icon icon="mdi:chevron-down"></ha-icon></button>
       ${open ? `<div class="fold-b">${inner}</div>` : ""}</div>`;
   }
 
@@ -456,36 +456,41 @@ class NukiBrownCard extends HTMLElement {
   }
 }
 
+// Status colours are mixed with the theme's text colour, so they darken in light mode and brighten in dark mode and stay
+// readable (4.5:1) as text. --nb-fill is the solid button colour, kept dark enough for white text.
 const STYLE = `<style>
-:host{--nb-ok:var(--success-color,#43a047);--nb-warn:var(--warning-color,#ffa600);--nb-bad:var(--error-color,#db4437);
-  --nb-accent:var(--primary-color,#03a9f4);--nb-line:var(--divider-color,rgba(127,127,127,.25));--nb-mut:var(--secondary-text-color,#727272);
+:host{--nb-ink:var(--primary-text-color,#212121);
+  --nb-ok:color-mix(in srgb,var(--success-color,#43a047) 60%,var(--nb-ink));--nb-warn:color-mix(in srgb,var(--warning-color,#ffa600) 45%,var(--nb-ink));
+  --nb-bad:color-mix(in srgb,var(--error-color,#db4437) 62%,var(--nb-ink));--nb-accent:color-mix(in srgb,var(--primary-color,#03a9f4) 60%,var(--nb-ink));
+  --nb-fill:color-mix(in srgb,var(--primary-color,#03a9f4) 75%,#000);
+  font-family:-apple-system,BlinkMacSystemFont,var(--ha-font-family-body,Roboto),sans-serif;--nb-line:var(--divider-color,rgba(127,127,127,.25));--nb-mut:var(--secondary-text-color,#727272);
   --nb-soft:color-mix(in srgb,var(--nb-accent) 12%,transparent)}
 ha-card{overflow:hidden}
 .pad{padding:16px}.warn{color:var(--nb-bad)}
-.hero{position:relative;height:150px;background:center/cover no-repeat var(--nb-accent)}
+.hero{position:relative;height:150px;background:center/cover no-repeat var(--nb-fill)}
 .hero::after{content:"";position:absolute;inset:0;background:linear-gradient(to top,rgba(0,0,0,.62),rgba(0,0,0,.05) 70%)}
 .hero-text{position:absolute;left:16px;right:16px;bottom:14px;z-index:1;color:#fff}
 .head{padding:16px 16px 0}
-.eyebrow{font-size:12px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;opacity:.85}
+.eyebrow{font-size:13px;font-weight:600}
 .head .eyebrow{color:var(--nb-mut)}
 .h1{font-size:24px;font-weight:600;line-height:1.15;margin-top:2px}
 .body{padding:12px 16px 16px}
-.h2{font-size:12px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:var(--nb-mut);margin:18px 2px 8px}
+.h2{font-size:15px;font-weight:600;color:var(--nb-mut);margin:18px 2px 8px}
 .h3{font-size:18px;font-weight:600;margin-bottom:4px}
 .sub{font-size:13px;color:var(--nb-mut);line-height:1.35}
-.empty{color:var(--nb-mut);font-size:14px;margin:4px 2px}
+.empty{color:var(--nb-mut);font-size:15px;margin:4px 2px}
 .grow{flex:1;min-width:0}
 .row{display:flex;gap:8px;margin-top:12px}.row.wrap{flex-wrap:wrap}
 .stack{display:grid;gap:8px;margin-top:10px}
 .btn{-webkit-appearance:none;appearance:none;display:inline-flex;align-items:center;justify-content:center;gap:6px;flex:1;min-width:0;
-  font:inherit;font-size:14px;font-weight:600;padding:9px 12px;min-height:40px;border-radius:12px;cursor:pointer;
+  font:inherit;font-size:15px;font-weight:600;padding:9px 12px;min-height:44px;border-radius:12px;cursor:pointer;
   border:1px solid var(--nb-line);background:var(--card-background-color,var(--ha-card-background,#fff));color:var(--primary-text-color);text-decoration:none;box-sizing:border-box}
 .btn ha-icon{--mdc-icon-size:18px}
-.btn.primary{background:var(--nb-accent);border-color:var(--nb-accent);color:var(--text-primary-color,#fff)}
+.btn.primary{background:var(--nb-fill);border-color:var(--nb-fill);color:var(--text-primary-color,#fff)}
 .btn.danger{color:var(--nb-bad)}
 .btn.on{border-color:var(--nb-accent);color:var(--nb-accent)}
-.btn.sm{padding:6px 8px;min-height:36px;font-size:13px}
-.btn.wide{width:100%;flex:none;margin-top:10px}.btn.big{min-height:48px;font-size:15px;margin-top:14px}
+.btn.sm{flex:1 1 auto;padding:6px}
+.btn.wide{width:100%;flex:none;margin-top:10px}.btn.big{min-height:50px;font-size:17px;margin-top:14px}
 .btn:disabled{opacity:.5;cursor:default}
 .lockcard{border:1px solid var(--nb-line);border-radius:16px;padding:14px}
 .lc-top{display:flex;gap:14px;align-items:center}
@@ -497,26 +502,26 @@ ha-card{overflow:hidden}
 .pad-ic.wait{background:var(--nb-line);color:var(--nb-mut)}
 .lc-state{font-size:20px;font-weight:600}
 .chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
-.chip{display:inline-flex;align-items:center;gap:4px;font-size:12px;font-weight:600;padding:4px 10px 4px 7px;border-radius:99px;background:var(--nb-soft);color:var(--nb-accent)}
+.chip{display:inline-flex;align-items:center;gap:4px;font-size:13px;font-weight:600;padding:4px 10px 4px 7px;border-radius:99px;background:var(--nb-soft);color:var(--nb-accent)}
 .chip ha-icon{--mdc-icon-size:16px}
 .chip.warn{background:color-mix(in srgb,var(--nb-warn) 18%,transparent);color:var(--nb-warn)}
 .chip.bad{background:color-mix(in srgb,var(--nb-bad) 15%,transparent);color:var(--nb-bad)}
-.banner{display:flex;align-items:center;gap:8px;margin-top:12px;padding:10px 12px;border-radius:12px;font-size:14px}
+.banner{display:flex;align-items:center;gap:8px;margin-top:12px;padding:10px 12px;border-radius:12px;font-size:15px}
 .banner.bad{background:color-mix(in srgb,var(--nb-bad) 14%,transparent);color:var(--nb-bad)}
-.banner span{flex:1}.x{border:0;background:none;color:inherit;font-size:20px;cursor:pointer;padding:0 4px}
+.banner span{flex:1}.x{border:0;background:none;color:inherit;font-size:20px;cursor:pointer;min-width:44px;min-height:44px;margin:-10px -12px -10px 0}
 .code-card{border:1px solid var(--nb-line);border-radius:16px;padding:12px 14px;margin-bottom:10px}
 .perm .code-card{border-left:4px solid var(--nb-accent)}
-.code-card.ended{opacity:.7}
+.code-card.ended .who,.code-card.ended .digits{color:var(--nb-mut)}
 .top{display:flex;justify-content:space-between;gap:10px;align-items:flex-start}
-.who{font-weight:600;font-size:15px;line-height:1.25}
-.tag{flex:none;font-size:11px;font-weight:700;padding:3px 9px;border-radius:99px;background:color-mix(in srgb,var(--nb-ok) 15%,transparent);color:var(--nb-ok)}
+.who{font-weight:600;font-size:17px;line-height:1.25}
+.tag{flex:none;font-size:13px;font-weight:600;padding:3px 9px;border-radius:99px;background:color-mix(in srgb,var(--nb-ok) 15%,transparent);color:var(--nb-ok)}
 .tag.warn{background:color-mix(in srgb,var(--nb-warn) 18%,transparent);color:var(--nb-warn)}
 .tag.off{background:transparent;border:1px solid var(--nb-line);color:var(--nb-mut)}
 .digits{font:700 28px/1.1 ui-monospace,"SF Mono",Menlo,Consolas,monospace;letter-spacing:.14em;margin:10px 0 4px;-webkit-user-select:all;user-select:all}
 .digits.big{font-size:40px;text-align:center;margin:12px 0}
 .nodigits{margin:8px 0 4px}
 .send{margin-top:12px;border-top:1px solid var(--nb-line);padding-top:12px}
-.msg{white-space:pre-line;font-size:14px;line-height:1.45;background:var(--secondary-background-color,rgba(127,127,127,.08));border-radius:12px;padding:12px}
+.msg{white-space:pre-line;font-size:15px;line-height:1.45;background:var(--secondary-background-color,rgba(127,127,127,.08));border-radius:12px;padding:12px}
 .guide{display:block;width:100%;height:auto;border-radius:12px;border:1px solid var(--nb-line);margin-top:8px}
 .form{border:1px solid var(--nb-accent);border-radius:16px;padding:14px;margin-top:14px}
 .form label{display:block;font-size:13px;font-weight:600;color:var(--nb-mut);margin-top:10px}
@@ -524,15 +529,15 @@ ha-card{overflow:hidden}
   border-radius:10px;border:1px solid var(--nb-line);background:var(--card-background-color,#fff);color:var(--primary-text-color)}
 .form input:focus{outline:2px solid var(--nb-accent);outline-offset:0}
 .two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
-.check{display:flex!important;align-items:center;gap:10px;font-size:14px!important;color:var(--primary-text-color)!important}
+.check{display:flex!important;align-items:center;gap:10px;min-height:44px;font-size:15px!important;color:var(--primary-text-color)!important}
 .check input{width:20px;height:20px;accent-color:var(--nb-accent)}
 .fold{border:1px solid var(--nb-line);border-radius:14px;margin-top:10px}
 .sec + .fold{margin-top:18px}
-.fold-h{width:100%;display:flex;justify-content:space-between;align-items:center;padding:12px 14px;border:0;background:none;font:inherit;font-weight:600;font-size:14px;color:var(--primary-text-color);cursor:pointer}
+.fold-h{width:100%;display:flex;justify-content:space-between;align-items:center;padding:12px 14px;min-height:44px;border:0;background:none;font:inherit;font-weight:600;font-size:15px;color:var(--primary-text-color);cursor:pointer}
 .fold-h ha-icon{transition:transform .2s;color:var(--nb-mut)}
 .fold.open .fold-h ha-icon{transform:rotate(180deg)}
 .fold-b{padding:0 14px 14px}
-.day{font-size:12px;font-weight:700;color:var(--nb-mut);margin:12px 0 4px}
+.day{font-size:13px;font-weight:600;color:var(--nb-mut);margin:12px 0 4px}
 .actbox{border:1px solid var(--nb-line);border-radius:14px;padding:0 14px 4px}
 .btn.more{margin-top:8px}
 .ev{display:flex;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--nb-line)}
@@ -542,8 +547,9 @@ ha-card{overflow:hidden}
 .dot.unlock{background:color-mix(in srgb,var(--nb-warn) 18%,transparent);color:var(--nb-warn)}
 .dot.door,.dot.info{background:var(--nb-line);color:var(--nb-mut)}
 .dot.fail{background:color-mix(in srgb,var(--nb-bad) 15%,transparent);color:var(--nb-bad)}
-.ev .w{font-weight:600;font-size:14px}
+.ev .w{font-weight:600;font-size:15px}
 .ev time{font-size:13px;color:var(--nb-mut);font-variant-numeric:tabular-nums}
+@media (prefers-reduced-motion:reduce){.fold-h ha-icon{transition:none}}
 </style>`;
 
 customElements.get("nuki-brown-card") || customElements.define("nuki-brown-card", NukiBrownCard);
