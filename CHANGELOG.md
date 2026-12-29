@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.2.2
+
+- Dashboard card is easier to read and tap, following Apple's Human Interface Guidelines: status, battery and error text
+  now has enough contrast in light and dark mode, headings are no longer in capitals, small text is at least 13px, and
+  every button is at least 44px tall.
+- The card uses the system font on Apple devices and Home Assistant's own font everywhere else.
+
 ## 1.2.1
 
 - Added the Locks & access category to the manifest, which clears the HACS "no categories" warning.
